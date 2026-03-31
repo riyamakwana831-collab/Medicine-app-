@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medicine Reminder</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Georgia, serif; background: #f0f4f8; min-height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const TIMING_OPTIONS = ["Before Food", "After Food"];
+    const FREQUENCY_OPTIONS = [
+      { label: "1x Daily", times: ["08:00"] },
+      { label: "2x Daily", times: ["08:00", "20:00"] },
+      { label: "3x Daily", times: ["08:00", "14:00", "20:00"] },
+    ];
+    const PILL_ICONS = ["💊", "🔴", "🟡", "🟢", "🔵", "🟠", "⚪"];
+
+    function getToday() {
+      return new Date().toISOString().split("T")[0];
+    }
+    function formatTime(t) {
+      const [h, m] = t.split(":");
+      const hour = parseInt(h);
+      return `${hour % 12 || 12}:${m} ${hour < 12 ? "AM" : "PM"}`;
+    }
+
+    function App() {
+      const [view, setView] = useState("home");
+      const [medicines, setMedicines] = useState([
+        { id: 1, name: "Amoxicillin", icon: "🔴", timing: "After Food", frequency: 2, times: ["08:00", "20:00"] },
+      ]);
+      const [logs, setLogs] = useState([]);
+      const [form, setForm] = useState({ name: "", icon: "💊", timing: "After Food", frequency: 1, times: ["08:00"] });
+      const [toast, setToast] = useState(null);
+
+      useEffect(() => {
+        if (toast) {
+          const t = setTimeout(() => setToast(null), 2500);
+          return () => clearTimeout(t);
+        }
+      }, [toast]);
+
+      function showToast(msg, type = "success") { setToast({ msg, type }); }
+
+      function handleFrequencyChange(idx) {
+        const opt = FREQUENCY_OPTIONS[idx];
+        setForm(f => ({ ...f, frequency: idx + 1, times: [...opt.times] }));
+      }
+
+      function handleAddMedicine() {
+        if (!form.name.trim()) return showToast("Please enter medicine name", "error");
+        const newMed = { ...form, id: Date.now(), name: form.name.trim() };
+        setMedicines(m => [...m, newMed]);
+        setForm({ name: "", icon: "💊", timing: "After Food", frequency: 1, times: ["08:00"] });
+        showToast(`${newMed.name} added!`);
+        setView("home");
+      }
+
+      function handleTake(medId, time) {
+        const key = `${medId}-${time}-${getToday()}`;
+        if (logs.find(l => l.key === key)) return;
+        const med = medicines.find(m => m.id === medId);
+        setLogs(l => [{ key, medId, medName: med.name, icon: med.icon, time, date: getToday(), takenAt: new Date().toLocaleTimeString() }, ...l]);
+        showToast(`Marked ${med.name} as taken ✓`);
+      }
+
+      function isTaken(medId, time) { return !!logs.find(l => l.key === `${medId}-${time}-${getToday()}`); }
+      function deleteMedicine(id) { setMedicines(m => m.filter(med => med.id !== id)); showToast("Medicine removed"); }
+
+      const todayLogs = logs.filter(l => l.date === getToday());
+      const allDates = [...new Set(logs.map(l => l.date))].sort().reverse();
+
+      const s = {
+        shell: { fontFamily: "Georgia, serif", background: "#f0f4f8", minHeight: "100vh", maxWidth: 420, margin: "0 auto", paddingBottom: 40 },
+        toast: { position: "fixed", top: 20, left: "50%", transform: "translateX(-50%)", color: "#fff", padding: "10px 24px", borderRadius: 99, fontWeight: "bold", fontSize: 14, zIndex: 999, boxShadow: "0 4px 16px rgba(0,0,0,0.15)" },
+        header: { background: "linear-gradient(135deg, #1d3557 0%, #457b9d 100%)", color: "#fff", padding: "28px 20px 20px", display: "flex", justifyContent: "space-between", alignItems: "center" },
+        nav: { display: "flex", background: "#fff", borderBottom: "1px solid #e2e8f0", boxShadow: "0 2px 8px rgba(0,0,0,0.06)" },
+        navBtn: { flex: 1, padding: "13px 0", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "#8b9cb0", borderBottom: "3px solid transparent" },
+        navActive: { color: "#1d3557", borderBottom: "3px solid #457b9d" },
+        content: { padding: "16px 14px" },
+        card: { background: "#fff", borderRadius: 16, padding: 16, marginBottom: 14, boxShadow: "0 2px 12px rgba(0,0,0,0.07)" },
+        input: { width: "100%", padding: "11px 14px", borderRadius: 10, border: "2px solid #e2e8f0", fontSize: 15, outline: "none", boxSizing: "border-box", fontFamily: "inherit" },
+        addBtn: { marginTop: 22, width: "100%", padding: 14, background: "linear-gradient(135deg, #1d3557, #457b9d)", color: "#fff", border: "none", borderRadius: 12, fontSize: 16, fontWeight: "bold", cursor: "pointer" },
+        tag: { background: "#e8f0fe", color: "#457b9d", borderRadius: 99, padding: "2px 10px", fontSize: 12, fontWeight: 600 },
+        doseBtn: { borderRadius: 99, padding: "7px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer", border: "2px solid" },
+        segBtn: { padding: "8px 16px", borderRadius: 99, border: "2px solid #e2e8f0", background: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer", color: "#8b9cb0" },
+        segActive: { background: "#1d3557", color: "#fff", borderColor: "#1d3557" },
+        takenBadge: { background: "#e6faf8", color: "#2ec4b6", borderRadius: 99, padding: "3px 10px", fontSize: 12, fontWeight: 700 },
+      };
+
+      return (
+        <div style={s.shell}>
+          {toast && <div style={{ ...s.toast, background: toast.type === "error" ? "#ff4d6d" : "#2ec4b6" }}>{toast.msg}</div>}
+
+          <div style={s.header}>
+            <div>
+              <div style={{ fontSize: 26, fontWeight: "bold" }}>MedRemind</div>
+              <div style={{ fontSize: 13, opacity: 0.75, marginTop: 2 }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
+            </div>
+            <span style={{ background: "rgba(255,255,255,0.2)", borderRadius: 99, padding: "4px 12px", fontSize: 13, fontWeight: "bold" }}>
+              {todayLogs.length}/{medicines.reduce((a, m) => a + m.times.length, 0)} today
+            </span>
+          </div>
+
+          <div style={s.nav}>
+            {["home", "add", "history"].map(v => (
+              <button key={v} onClick={() => setView(v)} style={{ ...s.navBtn, ...(view === v ? s.navActive : {}) }}>
+                {v === "home" ? "💊 Medicines" : v === "add" ? "➕ Add" : "📋 History"}
+              </button>
+            ))}
+          </div>
+
+          <div style={s.content}>
+            {view === "home" && (
+              <div>
+                {medicines.length === 0 && <div style={{ textAlign: "center", marginTop: 60, color: "#8b9cb0" }}><div style={{ fontSize: 48 }}>💊</div><div style={{ marginTop: 12 }}>No medicines yet.</div></div>}
+                {medicines.map(med => (
+                  <div key={med.id} style={s.card}>
+                    <div style={{ display: "flex", alignItems: "center", marginBottom: 12 }}>
+                      <div style={{ fontSize: 32, marginRight: 12 }}>{med.icon}</div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: 18, fontWeight: "bold", color: "#1d3557" }}>{med.name}</div>
+                        <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                          <span style={s.tag}>{med.timing}</span>
+                          <span style={s.tag}>{med.frequency}x Daily</span>
+                        </div>
+                      </div>
+                      <button onClick={() => deleteMedicine(med.id)} style={{ background: "none", border: "none", color: "#ccc", cursor: "pointer", fontSize: 18 }}>✕</button>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      {med.times.map(t => {
+                        const taken = isTaken(med.id, t);
+                        return (
+                          <button key={t} onClick={() => handleTake(med.id, t)}
+                            style={{ ...s.doseBtn, background: taken ? "#2ec4b6" : "#fff", borderColor: taken ? "#2ec4b6" : "#457b9d", color: taken ? "#fff" : "#457b9d" }}>
+                            {taken ? "✓" : "○"} {formatTime(t)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {view === "add" && (
+              <div style={{ background: "#fff", borderRadius: 18, padding: "20px 18px", boxShadow: "0 2px 12px rgba(0,0,0,0.07)" }}>
+                <div style={{ fontSize: 20, fontWeight: "bold", color: "#1d3557", marginBottom: 18 }}>Add New Medicine</div>
+
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#457b9d", marginBottom: 6 }}>Medicine Name</label>
+                <input style={s.input} placeholder="e.g. Paracetamol" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#457b9d", marginBottom: 6, marginTop: 14 }}>Pick Icon</label>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {PILL_ICONS.map(ic => (
+                    <button key={ic} onClick={() => setForm(f => ({ ...f, icon: ic }))}
+                      style={{ fontSize: 22, padding: "6px 10px", borderRadius: 10, border: `2px solid ${form.icon === ic ? "#457b9d" : "#e2e8f0"}`, background: form.icon === ic ? "#e8f4fd" : "#fff", cursor: "pointer" }}>
+                      {ic}
+                    </button>
+                  ))}
+                </div>
+
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#457b9d", marginBottom: 6, marginTop: 14 }}>Timing</label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  {TIMING_OPTIONS.map(opt => (
+                    <button key={opt} onClick={() => setForm(f => ({ ...f, timing: opt }))}
+                      style={{ ...s.segBtn, ...(form.timing === opt ? s.segActive : {}) }}>{opt}</button>
+                  ))}
+                </div>
+
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#457b9d", marginBottom: 6, marginTop: 14 }}>Daily Frequency</label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  {FREQUENCY_OPTIONS.map((opt, idx) => (
+                    <button key={opt.label} onClick={() => handleFrequencyChange(idx)}
+                      style={{ ...s.segBtn, ...(form.frequency === idx + 1 ? s.segActive : {}) }}>{opt.label}</button>
+                  ))}
+                </div>
+
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#457b9d", marginBottom: 6, marginTop: 14 }}>Dose Times</label>
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                  {form.times.map((t, i) => (
+                    <input key={i} type="time" value={t}
+                      onChange={e => { const nt = [...form.times]; nt[i] = e.target.value; setForm(f => ({ ...f, times: nt })); }}
+                      style={{ padding: "9px 12px", borderRadius: 10, border: "2px solid #e2e8f0", fontSize: 14, fontFamily: "inherit" }} />
+                  ))}
+                </div>
+
+                <button onClick={handleAddMedicine} style={s.addBtn}>+ Add Medicine</button>
+              </div>
+            )}
+
+            {view === "history" && (
+              <div>
+                <div style={{ fontSize: 20, fontWeight: "bold", color: "#1d3557", marginBottom: 18 }}>Dose History</div>
+                {logs.length === 0 && <div style={{ textAlign: "center", marginTop: 60, color: "#8b9cb0" }}><div style={{ fontSize: 40 }}>📋</div><div style={{ marginTop: 12 }}>No doses recorded yet.</div></div>}
+                {allDates.map(date => (
+                  <div key={date}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: "#8b9cb0", textTransform: "uppercase", letterSpacing: 1, marginTop: 16, marginBottom: 8 }}>
+                      {date === getToday() ? "Today" : new Date(date + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+                    </div>
+                    {logs.filter(l => l.date === date).map(l => (
+                      <div key={l.key} style={{ background: "#fff", borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", marginBottom: 8, boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}>
+                        <span style={{ fontSize: 20 }}>{l.icon}</span>
+                        <div style={{ flex: 1, marginLeft: 12 }}>
+                          <div style={{ fontWeight: "bold", color: "#1d3557" }}>{l.medName}</div>
+                          <div style={{ fontSize: 12, color: "#8b9cb0", marginTop: 2 }}>Scheduled {formatTime(l.time)} · Taken at {l.takenAt}</div>
+                        </div>
+                        <span style={s.takenBadge}>✓ Taken</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
